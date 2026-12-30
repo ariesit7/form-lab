@@ -30,7 +30,17 @@ header{min-height:var(--bar)}
 .comparison-heading{padding-left:clamp(14px,2.4vw,36px);border-left:1px solid var(--line)}
 .comparison-heading h2{font-size:clamp(17px,2vw,26px);line-height:1.3;margin:0;letter-spacing:-.025em}
 .comparison-heading p{font-size:clamp(12px,1.12vw,15px);line-height:1.45;font-weight:400}
-#resetAll{margin-left:auto;white-space:nowrap;font-size:14px}
+.header-actions{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none}
+#resetAll{white-space:nowrap;font-size:14px}
+#fullscreenToggle{white-space:nowrap;font-size:14px;color:var(--green);border-color:#3b6a64;background:#203936}
+#fullscreenToggle[aria-pressed="true"]{background:var(--green);color:#092b24;border-color:var(--green)}
+.fullscreen-icon{font-size:18px;line-height:1;vertical-align:-1px}
+html:fullscreen{background:var(--bg);overflow-y:auto}
+html:-webkit-full-screen{background:var(--bg);overflow-y:auto}
+@media(min-width:700px){
+  html:fullscreen .comparison{height:min(calc(100dvh - var(--bar) - var(--gap)),1040px)}
+  html:-webkit-full-screen .comparison{height:min(calc(100vh - var(--bar) - var(--gap)),1040px)}
+}
 .comparison{display:flex;flex-direction:column;height:min(calc(100vh - var(--bar) - var(--gap)),1040px);height:min(calc(100svh - var(--bar) - var(--gap)),1040px);min-height:min-content}
 .video-grid{flex:1 0 auto;gap:var(--gap);grid-template-rows:auto}
 .video-card{display:flex;flex-direction:column;min-height:min-content}
@@ -85,7 +95,9 @@ dialog video{background:#091018}
   .brand{gap:8px}
   h1{font-size:19px}
   .comparison-heading p{font-size:12px}
-  #resetAll{font-size:12px;padding:7px 10px}
+  #resetAll,#fullscreenToggle{font-size:12px;padding:7px 9px}
+  .header-actions{gap:4px}
+  .fullscreen-icon{font-size:15px}
   .card-head{inset:9px 9px auto}
   .card-head h3{font-size:13px;gap:5px;padding:6px 8px}
   .card-actions button{padding:6px 9px;font-size:13px}
@@ -100,6 +112,7 @@ dialog video{background:#091018}
 }
 @media(max-width:699px){
   header{flex-wrap:wrap;gap:9px}
+  .header-actions{flex-wrap:wrap;justify-content:flex-end;max-width:100%}
   .comparison-heading{order:3;width:100%;padding:0;border:0}
   .comparison-heading p{font-size:12px}
   .comparison{height:auto}
@@ -146,7 +159,10 @@ dialog video{background:#091018}
     <h2>動きを見比べ、フォームを磨く。</h2>
     <p>見本と自分の動画を並べ、打点や体の使い方を確認しましょう。</p>
   </div>
-  <button type="button" class="subtle" id="resetAll">すべてクリア</button>
+  <div class="header-actions">
+    <button type="button" id="fullscreenToggle" aria-label="全画面表示" aria-pressed="false"><span class="fullscreen-icon" aria-hidden="true">⛶</span> <span id="fullscreenLabel">全画面表示</span></button>
+    <button type="button" class="subtle" id="resetAll">すべてクリア</button>
+  </div>
 </header>
 <main>
 <section class="comparison" aria-label="動画比較">
@@ -615,6 +631,43 @@ $('#saveRecording').onclick=async()=>{
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running){halt(true);status('画面を離れたため一時停止しました。')}});
 window.addEventListener('pagehide',()=>{stopStream();engine?.close()});
+// Fullscreen the entire page (including dialogs, timelines and analysis settings).
+const fullscreenToggle=$('#fullscreenToggle'), fullscreenLabel=$('#fullscreenLabel');
+function pageIsFullscreen(){
+  return !!(document.fullscreenElement||document.webkitFullscreenElement||document.webkitIsFullScreen);
+}
+function updateFullscreenButton(){
+  const active=pageIsFullscreen();
+  fullscreenLabel.textContent=active?'全画面解除':'全画面表示';
+  fullscreenToggle.setAttribute('aria-label',active?'全画面表示を解除':'全画面表示');
+  fullscreenToggle.setAttribute('aria-pressed',String(active));
+}
+function showFullscreenHelp(){
+  if(navigator.standalone===true || window.matchMedia('(display-mode: standalone)').matches){
+    alert('ブラウザのタブがないアプリ表示で開いています。');
+    return;
+  }
+  alert('この環境では全画面への切り替えができません。iPadのSafariでは、共有メニューから「ホーム画面に追加」を選び、ホーム画面上のアイコンから開くと、タブやアドレスバーなしで利用できます。');
+}
+fullscreenToggle.addEventListener('click',async()=>{
+  const root=document.documentElement;
+  try{
+    if(pageIsFullscreen()){
+      const exit=document.exitFullscreen||document.webkitExitFullscreen||document.webkitCancelFullScreen;
+      if(!exit){showFullscreenHelp();return;}
+      await exit.call(document);
+    }else{
+      const enter=root.requestFullscreen||root.webkitRequestFullscreen||root.webkitRequestFullScreen;
+      if(!enter){showFullscreenHelp();return;}
+      await enter.call(root);
+    }
+  }catch(e){showFullscreenHelp();}
+  updateFullscreenButton();
+});
+document.addEventListener('fullscreenchange',updateFullscreenButton);
+document.addEventListener('webkitfullscreenchange',updateFullscreenButton);
+updateFullscreenButton();
+
 setMode('none');syncDisabled();updateTransport();
 
 </script>
