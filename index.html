@@ -209,7 +209,7 @@ header{padding-block:7px}
 <div class="mode-grid">
 <button class="mode-card active" data-mode="none"><span class="mode-icon">▣</span><span><b>解析なし</b><small>動画比較のみ</small></span><span class="radio-dot"></span></button>
 <button class="mode-card" data-mode="skeleton"><span class="mode-icon">♧</span><span><b>骨格表示</b><small>骨格・関節の角度</small></span><span class="radio-dot"></span></button>
-<button class="mode-card" data-mode="trace"><span class="mode-icon">⋯</span><span><b>軌跡表示</b><small>手足の移動経路</small></span><span class="radio-dot"></span></button>
+<button class="mode-card" data-mode="trace"><span class="mode-icon">⋯</span><span><b>軌跡表示</b><small>各部位の移動経路</small></span><span class="radio-dot"></span></button>
 </div>
 <div class="setting-panel" id="skeletonSettings" hidden><h3>角度を表示する部位</h3><p>必要な項目のみ選択してください。初期状態はすべてオフです。</p><div id="angleOptions" class="choice-grid"></div><p class="note">股関節は左右の太ももの開き角度を表示します。角度は撮影方向に依存する2D推定値です。</p></div>
 <div class="setting-panel" id="traceSettings" hidden><h3>軌跡を表示する部位</h3><p>開始位置から現在位置まで、0.02秒間隔の半透明の点で表示します。</p><div id="traceOptions" class="choice-grid"></div><p class="note">動画のフレームレート以上の動きは再現できません。見えない部位などは点を表示しません。</p></div>
@@ -259,7 +259,10 @@ const angles=[
 ];
 const traces=[
  {key:'rh',label:'右手',color:'#ff5b5b',id:16},{key:'lh',label:'左手',color:'#ffb300',id:15},
- {key:'rf',label:'右足',color:'#f4ff00',id:32},{key:'lf',label:'左足',color:'#74e543',id:31}
+ {key:'rf',label:'右足',color:'#f4ff00',id:32},{key:'lf',label:'左足',color:'#74e543',id:31},
+ {key:'rhip',label:'右股関節',color:'#ffffff',id:24},{key:'lhip',label:'左股関節',color:'#ff8c42',id:23},
+ {key:'rs',label:'右肩',color:'#00d8ef',id:12},{key:'ls',label:'左肩',color:'#6ba2ff',id:11},
+ {key:'rel',label:'右肘',color:'#bf8aff',id:14},{key:'lel',label:'左肘',color:'#ff80b5',id:13}
 ];
 const edges=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,29],[29,31],[27,31],[24,26],[26,28],[28,30],[30,32],[28,32],[15,17],[15,19],[15,21],[16,18],[16,20],[16,22],[0,7],[0,8]];
 function generateCard(i,title){
@@ -392,7 +395,7 @@ function buildOptions(list,container,type){
     const input=document.createElement('input');input.type='checkbox';input.dataset.key=item.key;input.dataset.type=type;
     const swatch=document.createElement('span');swatch.className='swatch';swatch.style.background=item.color;
     label.append(input,swatch,document.createTextNode(item.label));container.append(label);
-    input.onchange=()=>{clips.forEach(draw);syncDisabled();if(mode==='trace'&&!selected('trace').length)aStatus('軌跡の部位を選択','表示したい手足を1つ以上選択してください。')};
+    input.onchange=()=>{clips.forEach(draw);syncDisabled();if(mode==='trace'&&!selected('trace').length)aStatus('軌跡の部位を選択','表示したい部位を1つ以上選択してください。')};
   }
 }
 buildOptions(angles,$('#angleOptions'),'angle');buildOptions(traces,$('#traceOptions'),'trace');
