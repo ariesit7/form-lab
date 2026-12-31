@@ -218,7 +218,7 @@ header{padding-block:7px}
 </section>
 <footer>FORM LAB</footer>
 </main>
-<dialog id="cameraDialog"><div class="dialog-head"><h2>自分のフォームを撮影</h2><button id="closeCamera" class="subtle" aria-label="閉じる">×</button></div><video id="cameraPreview" playsinline muted autoplay></video><p id="cameraStatus" aria-live="polite">カメラを準備中…</p><div class="dialog-actions"><button id="nativeCameraBtn" class="secondary">端末のカメラで撮影</button><button id="record" class="primary" disabled>● 録画開始</button><button id="stopRecord" class="danger" hidden>■ 録画停止</button></div></dialog>
+<dialog id="cameraDialog"><div class="dialog-head"><h2 id="cameraTitle">自分のフォームを撮影</h2><button id="closeCamera" class="subtle" aria-label="閉じる">×</button></div><video id="cameraPreview" playsinline muted autoplay></video><p id="cameraStatus" aria-live="polite">カメラを準備中…</p><div class="dialog-actions"><button id="nativeCameraBtn" class="secondary">端末のカメラで撮影</button><button id="record" class="primary" disabled>● 録画開始</button><button id="stopRecord" class="danger" hidden>■ 録画停止</button></div></dialog>
 <dialog id="reviewDialog"><div class="dialog-head"><h2>撮影した動画を確認</h2><button id="discardRecording" class="subtle" aria-label="閉じる">×</button></div><video id="reviewPreview" playsinline controls></video><p>この動画を使用しますか？</p><div class="dialog-actions"><button id="retake" class="secondary">撮り直す</button><button id="useRecording" class="primary">はい、使用する</button></div></dialog>
 <dialog id="saveDialog"><div class="dialog-head"><h2>動画を取り込みました</h2><button id="closeSave" class="subtle" aria-label="閉じる">×</button></div><p>iPadではWebアプリから写真ライブラリに直接自動保存できないため、共有メニューから「ビデオを保存」を選んでください。</p><div class="dialog-actions"><button id="skipSave" class="secondary">閉じる</button><button id="saveRecording" class="primary">保存・共有</button></div></dialog>
 <input id="nativeCamera" type="file" accept="video/*" capture="environment" hidden>
@@ -267,14 +267,14 @@ const traces=[
 const edges=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,29],[29,31],[27,31],[24,26],[26,28],[28,30],[30,32],[28,32],[15,17],[15,19],[15,21],[16,18],[16,20],[16,22],[0,7],[0,8]];
 function generateCard(i,title){
   const card=document.createElement('article');card.className='video-card';
-  card.innerHTML='<div class="stage"><div class="card-head"><h3><span class="mark '+(i?'mine':'')+'"></span>'+title+'</h3><div class="card-actions"><button class="upload" hidden>変更</button>'+(i?'<button class="camera-button">● 撮影</button>':'')+'</div></div><video playsinline muted preload="metadata"></video><canvas aria-hidden="true"></canvas><div class="empty"><div class="empty-icon">▷</div><strong>動画がありません</strong><small>写真ライブラリ・ファイルから読み込み</small><button class="empty-upload">動画を選択</button></div></div><div class="timeline"><div class="slider-row"><input class="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="'+title+'の再生位置" disabled><output class="time">0.00 / 0.00</output></div><div class="intervals"><div class="interval"><label for="start'+i+'">開始位置（秒）</label><div class="interval-value"><input id="start'+i+'" class="start" type="number" min="0" step="0.01" value="0.00" disabled><button class="set-start" disabled>現在位置に設定</button></div></div><div class="interval"><label for="end'+i+'">終了位置（秒）</label><div class="interval-value"><input id="end'+i+'" class="end" type="number" min="0" step="0.01" value="0.00" disabled><button class="set-end" disabled>現在位置に設定</button></div></div></div><div class="filename">未選択</div></div><input class="file" type="file" accept="video/*" hidden>';
+  card.innerHTML='<div class="stage"><div class="card-head"><h3><span class="mark '+(i?'mine':'')+'"></span>'+title+'</h3><div class="card-actions"><button class="upload" hidden>変更</button><button class="camera-button">● 撮影</button></div></div><video playsinline muted preload="metadata"></video><canvas aria-hidden="true"></canvas><div class="empty"><div class="empty-icon">▷</div><strong>動画がありません</strong><small>写真ライブラリ・ファイルから読み込み</small><button class="empty-upload">動画を選択</button></div></div><div class="timeline"><div class="slider-row"><input class="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="'+title+'の再生位置" disabled><output class="time">0.00 / 0.00</output></div><div class="intervals"><div class="interval"><label for="start'+i+'">開始位置（秒）</label><div class="interval-value"><input id="start'+i+'" class="start" type="number" min="0" step="0.01" value="0.00" disabled><button class="set-start" disabled>現在位置に設定</button></div></div><div class="interval"><label for="end'+i+'">終了位置（秒）</label><div class="interval-value"><input id="end'+i+'" class="end" type="number" min="0" step="0.01" value="0.00" disabled><button class="set-end" disabled>現在位置に設定</button></div></div></div><div class="filename">未選択</div></div><input class="file" type="file" accept="video/*" hidden>';
   grid.append(card);
   const get=s=>card.querySelector(s);
   const c={card,title,i,v:get('video'),canvas:get('canvas'),stage:get('.stage'),seek:get('.seek'),startInput:get('.start'),endInput:get('.end'),time:get('.time'),file:get('.file'),filename:get('.filename'),loaded:false,ended:false,start:0,end:0,duration:0,url:null,cache:null,serial:0};
   clips.push(c);
   get('.upload').onclick=get('.empty-upload').onclick=()=>{if(!busy)c.file.click()};
   c.file.onchange=()=>{if(c.file.files[0])load(c,c.file.files[0]);c.file.value=''};
-  if(i)get('.camera-button').onclick=openCamera;
+  get('.camera-button').onclick=()=>openCamera(c);
   c.seek.oninput=()=>{if(!c.loaded||busy)return;halt();seekTo(c,+c.seek.value);relative=clamp(+c.seek.value-c.start,0,c.end-c.start);updateTransport();};
   c.startInput.onchange=()=>setBoundary(c,'start',+c.startInput.value);
   c.endInput.onchange=()=>setBoundary(c,'end',+c.endInput.value);
@@ -599,14 +599,16 @@ function draw(c){
   }
   ctx.restore();
 }
-let stream=null,recorder=null,chunks=[],recordedFile=null,reviewUrl=null,recordStarted=0,recordTimer=0,cameraToken=0;
+let stream=null,recorder=null,chunks=[],recordedFile=null,reviewUrl=null,recordStarted=0,recordTimer=0,cameraToken=0,cameraClip=null;
 const cameraDialog=$('#cameraDialog'),reviewDialog=$('#reviewDialog'),saveDialog=$('#saveDialog'),preview=$('#cameraPreview');
 const nativeInput=$('#nativeCamera');
 const recordingDurations=new WeakMap();
 function stopStream(){stream?.getTracks().forEach(t=>t.stop());stream=null;preview.srcObject=null;clearInterval(recordTimer)}
 function closeCamera(){cameraToken++;if(recorder?.state==='recording'){recorder.onstop=null;recorder.stop()}recorder=null;chunks=[];stopStream();if(cameraDialog.open)cameraDialog.close()}
-async function openCamera(){
-  if(busy)return;
+async function openCamera(c){
+  if(busy||!c)return;
+  cameraClip=c;
+  $('#cameraTitle').textContent=c.i===0?'お手本のフォームを撮影':'自分のフォームを撮影';
   halt();const token=++cameraToken;
   $('#record').disabled=true;$('#record').hidden=false;$('#stopRecord').hidden=true;$('#nativeCameraBtn').hidden=false;
   $('#cameraStatus').textContent='カメラを準備中…';cameraDialog.showModal();
@@ -645,8 +647,8 @@ $('#nativeCameraBtn').onclick=()=>{closeCamera();nativeInput.click()};
 nativeInput.onchange=()=>{if(nativeInput.files[0])review(nativeInput.files[0]);nativeInput.value=''};
 $('#discardRecording').onclick=()=>{closeReview();recordedFile=null};
 reviewDialog.addEventListener('cancel',e=>{e.preventDefault();closeReview();recordedFile=null});
-$('#retake').onclick=()=>{closeReview();recordedFile=null;openCamera()};
-$('#useRecording').onclick=()=>{if(!recordedFile)return;const f=recordedFile;closeReview();load(clips[1],f);saveDialog.showModal()};
+$('#retake').onclick=()=>{closeReview();recordedFile=null;openCamera(cameraClip)};
+$('#useRecording').onclick=()=>{if(!recordedFile||!cameraClip)return;const f=recordedFile;closeReview();load(cameraClip,f);saveDialog.showModal()};
 function closeSave(){if(saveDialog.open)saveDialog.close();recordedFile=null}
 $('#closeSave').onclick=$('#skipSave').onclick=closeSave;
 saveDialog.addEventListener('cancel',e=>{e.preventDefault();closeSave()});
