@@ -590,7 +590,7 @@ function draw(c){
       }
     }
   }else{
-    const keys=selected('trace');ctx.globalAlpha=.47;
+    const keys=selected('trace');ctx.globalAlpha=.80;
     for(const a of traces.filter(a=>keys.includes(a.key))){
       ctx.fillStyle=a.color;ctx.beginPath();
       for(const row of rows){if(row.t>c.v.currentTime+.0001)break;const p=row.p?.[a.id];if(!visible(p))continue;const [x,y]=position(p,box);ctx.moveTo(x+3.4,y);ctx.arc(x,y,3.4,0,Math.PI*2)}
