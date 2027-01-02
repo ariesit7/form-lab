@@ -699,6 +699,19 @@ document.addEventListener('webkitfullscreenchange',updateFullscreenButton);
 updateFullscreenButton();
 
 setMode('none');syncDisabled();updateTransport();
+if(new URLSearchParams(location.search).has('stepTransfer')){
+ (async()=>{try{
+ const db=await new Promise((ok,no)=>{const q=indexedDB.open('step-master-transfer',1);q.onupgradeneeded=()=>q.result.createObjectStore('videos');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+ const key=new URLSearchParams(location.search).get('stepTransfer');
+ const data=await new Promise((ok,no)=>{const q=db.transaction('videos').objectStore('videos').get(key);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+ if(!data)throw Error('転送動画が見つかりません');
+ const f=new File([data.blob],data.name,{type:data.blob.type});if(data.duration>0)recordingDurations.set(f,data.duration);
+ await load(clips[1],f);
+ const tx=db.transaction('videos','readwrite');tx.objectStore('videos').delete(key);tx.oncomplete=()=>db.close();
+ const u=new URL(location.href);u.searchParams.delete('stepTransfer');history.replaceState(null,'',u);
+ }catch(e){status('ステップマスターからの読み込みに失敗しました。元の画面から再送してください。')}})();
+}
+
 
 </script>
 </body></html>
