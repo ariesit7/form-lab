@@ -310,7 +310,7 @@ async function load(c,file){
   if(busy)return;
   halt();clearClip(c);relative=0;updateTransport();const serial=c.serial;
   c.filename.textContent='読み込み中…';
-  c.url=URL.createObjectURL(file);c.v.src=c.url;
+  c.v.removeAttribute('poster');c.v.preload='auto';c.url=URL.createObjectURL(file);c.v.src=c.url;
   c.v.onloadedmetadata=()=>{
     if(serial!==c.serial)return;
     const duration=Number.isFinite(c.v.duration)?c.v.duration:recordingDurations.get(file);
@@ -320,6 +320,10 @@ async function load(c,file){
     c.stage.classList.add('loaded');c.card.querySelector('.upload').hidden=false;c.filename.textContent=file.name||'撮影動画';
     c.v.playbackRate=+$('#speed').value;
     c.v.currentTime=0;updateClip(c);syncDisabled();reportReady();
+    const showFirstFrame=()=>{if(serial!==c.serial)return;try{const canvas=document.createElement('canvas');canvas.width=c.v.videoWidth;canvas.height=c.v.videoHeight;if(!canvas.width||!canvas.height)return;canvas.getContext('2d').drawImage(c.v,0,0);c.v.poster=canvas.toDataURL('image/jpeg',0.85);}catch(e){}};
+    c.v.addEventListener('seeked',showFirstFrame,{once:true});
+    const prime=()=>{if(serial!==c.serial)return;try{c.v.currentTime=Math.min(0.05,c.duration/2);if(!c.v.seeking)showFirstFrame();}catch(e){}};
+    if(c.v.readyState>=2)prime();else c.v.addEventListener('loadeddata',prime,{once:true});
     invalidateNotice();
   };
   c.v.onerror=()=>{if(serial!==c.serial)return;clearClip(c);syncDisabled();status('この動画形式は再生できません。MP4またはMOVを試してください。')};
