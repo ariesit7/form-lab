@@ -220,7 +220,7 @@ header{padding-block:7px}
 <footer>FORM LAB</footer>
 </main>
 <dialog id="cameraDialog"><div class="dialog-head"><h2 id="cameraTitle">自分のフォームを撮影</h2><button id="closeCamera" class="subtle" aria-label="閉じる">×</button></div><video id="cameraPreview" playsinline muted autoplay></video><p id="cameraStatus" aria-live="polite">カメラを準備中…</p><div class="dialog-actions"><button id="nativeCameraBtn" class="secondary">端末のカメラで撮影</button><button id="record" class="primary" disabled>● 録画開始</button><button id="stopRecord" class="danger" hidden>■ 録画停止</button></div></dialog>
-<dialog id="reviewDialog"><div class="dialog-head"><h2>撮影した動画を確認</h2><button id="discardRecording" class="subtle" aria-label="閉じる">×</button></div><video id="reviewPreview" playsinline controls></video><p>この動画を使用しますか？</p><div class="dialog-actions"><button id="retake" class="secondary">撮り直す</button><button id="useRecording" class="primary">はい、使用する</button></div></dialog>
+<dialog id="reviewDialog"><div class="dialog-head"><h2>撮影した動画を確認</h2><button id="discardRecording" class="subtle" aria-label="閉じる">×</button></div><video id="reviewPreview" playsinline controls></video><div id="reviewTrim" style="display:grid;gap:6px"><label>開始位置 <output id="trimStartLabel">0.00</output> 秒<input id="trimStart" type="range" min="0" max="0" step="0.01" value="0" style="width:100%"></label><label>終了位置 <output id="trimEndLabel">0.00</output> 秒<input id="trimEnd" type="range" min="0" max="0" step="0.01" value="0" style="width:100%"></label><button id="trimPreview" class="secondary" type="button">選択範囲を再生</button></div><p id="trimStatus" aria-live="polite">切り取る範囲を選んでください。</p><div class="dialog-actions"><button id="retake" class="secondary">撮り直す</button><button id="useRecording" class="primary">はい、使用する</button></div></dialog>
 <dialog id="saveDialog"><div class="dialog-head"><h2>動画を取り込みました</h2><button id="closeSave" class="subtle" aria-label="閉じる">×</button></div><p>iPadではWebアプリから写真ライブラリに直接自動保存できないため、共有メニューから「ビデオを保存」を選んでください。</p><div class="dialog-actions"><button id="skipSave" class="secondary">閉じる</button><button id="saveRecording" class="primary">保存・共有</button></div></dialog>
 <input id="nativeCamera" type="file" accept="video/*" capture="environment" hidden>
 <script type="text/plain" id="pose-worker-source">
@@ -658,8 +658,36 @@ function recordStart(){
   try{recorder.start(1000);recordStarted=Date.now();$('#record').hidden=true;$('#stopRecord').hidden=false;$('#nativeCameraBtn').hidden=true;recordTimer=setInterval(()=>$('#cameraStatus').textContent='録画中　'+fmt((Date.now()-recordStarted)/1000)+' 秒',200)}
   catch{closeCamera();status('録画を開始できませんでした。')}
 }
+let trimDuration=0,trimBusy=false,trimPlaying=false;
+const rv=$('#reviewPreview'),ts=$('#trimStart'),te=$('#trimEnd'),tu=$('#useRecording');
+function trimLabels(){ $('#trimStartLabel').textContent=fmt(+ts.value);$('#trimEndLabel').textContent=fmt(+te.value); }
+function trimControls(disabled){for(const el of [ts,te,tu,$('#trimPreview'),$('#retake'),$('#discardRecording')])el.disabled=disabled;}
+rv.onloadedmetadata=()=>{trimDuration=Number.isFinite(rv.duration)?rv.duration:recordingDurations.get(recordedFile)||0;ts.max=te.max=String(trimDuration);ts.value=0;te.value=trimDuration;trimLabels();trimControls(false);tu.disabled=trimDuration<=0;};
+for(const el of [ts,te])el.oninput=()=>{trimPlaying=false;rv.pause();const gap=Math.min(.05,trimDuration);if(el===ts)ts.value=Math.min(+ts.value,+te.value-gap);else te.value=Math.max(+te.value,+ts.value+gap);trimLabels();try{rv.currentTime=+el.value}catch{}};
+$('#trimPreview').onclick=async()=>{trimPlaying=true;rv.currentTime=+ts.value;try{await rv.play()}catch{trimPlaying=false}};
+rv.addEventListener('timeupdate',()=>{if(trimPlaying&&rv.currentTime>=+te.value){rv.pause();trimPlaying=false}});
+async function makeTrim(file,start,end){
+ if(start<=.01&&end>=trimDuration-.02)return file;
+ if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw Error('この端末は動画の切り取り保存に対応していません。');
+ rv.pause();trimPlaying=false;rv.muted=true;
+ const canvas=document.createElement('canvas');canvas.width=rv.videoWidth;canvas.height=rv.videoHeight;
+ if(!canvas.width||!canvas.height)throw Error('動画を読み込めません。');
+ const ctx=canvas.getContext('2d');
+ if(Math.abs(rv.currentTime-start)>.005){await new Promise((ok,no)=>{const timer=setTimeout(()=>{rv.removeEventListener('seeked',done);no(Error('開始位置を取得できません。'))},5000);function done(){clearTimeout(timer);ok()}rv.addEventListener('seeked',done,{once:true});rv.currentTime=start;});}
+ ctx.drawImage(rv,0,0);const capture=canvas.captureStream(30);
+ const mime=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported?.(t));
+ try{return await new Promise((ok,no)=>{
+ const rec=new MediaRecorder(capture,mime?{mimeType:mime}:undefined),parts=[];let frame=0,timer=0,finished=false;
+ function stop(){if(finished)return;finished=true;cancelAnimationFrame(frame);clearTimeout(timer);rv.pause();if(rec.state!=='inactive')rec.stop();}
+ rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
+ rec.onerror=()=>{stop();no(Error('切り取り動画を作成できません。'))};
+ rec.onstop=()=>{const type=rec.mimeType||parts[0]?.type||'video/mp4';const out=new File(parts,'フォーム撮影-'+Date.now()+'.'+(type.includes('webm')?'webm':'mp4'),{type});if(!out.size){no(Error('切り取り動画が空です。'));return}recordingDurations.set(out,end-start);ok(out)};
+ function tick(){if(finished)return;if(rv.currentTime>=end||rv.ended){stop();return}ctx.drawImage(rv,0,0);frame=requestAnimationFrame(tick)}
+ rec.start();timer=setTimeout(()=>{stop();no(Error('切り取り処理がタイムアウトしました。'))},(end-start+15)*1000);rv.play().then(tick).catch(e=>{stop();no(e)});
+ });}finally{capture.getTracks().forEach(t=>t.stop());rv.muted=false;}
+}
 function review(file){
-  recordedFile=file;if(reviewUrl)URL.revokeObjectURL(reviewUrl);
+  recordedFile=file;trimDuration=0;trimPlaying=false;trimControls(true);$('#trimStatus').textContent='切り取る範囲を選んでください。';if(reviewUrl)URL.revokeObjectURL(reviewUrl);
   reviewUrl=URL.createObjectURL(file);$('#reviewPreview').src=reviewUrl;reviewDialog.showModal();
 }
 function closeReview(){if(reviewDialog.open)reviewDialog.close();$('#reviewPreview').pause();$('#reviewPreview').removeAttribute('src');$('#reviewPreview').load();if(reviewUrl)URL.revokeObjectURL(reviewUrl);reviewUrl=null}
@@ -668,9 +696,9 @@ $('#record').onclick=recordStart;$('#stopRecord').onclick=()=>{if(recorder?.stat
 $('#nativeCameraBtn').onclick=()=>{closeCamera();nativeInput.click()};
 nativeInput.onchange=()=>{if(nativeInput.files[0])review(nativeInput.files[0]);nativeInput.value=''};
 $('#discardRecording').onclick=()=>{closeReview();recordedFile=null};
-reviewDialog.addEventListener('cancel',e=>{e.preventDefault();closeReview();recordedFile=null});
+reviewDialog.addEventListener('cancel',e=>{e.preventDefault();if(trimBusy)return;closeReview();recordedFile=null});
 $('#retake').onclick=()=>{closeReview();recordedFile=null;openCamera(cameraClip)};
-$('#useRecording').onclick=()=>{if(!recordedFile||!cameraClip)return;const f=recordedFile;closeReview();load(cameraClip,f);saveDialog.showModal()};
+$('#useRecording').onclick=async()=>{if(!recordedFile||!cameraClip||trimBusy||!trimDuration)return;trimBusy=true;trimControls(true);$('#trimStatus').textContent='切り取り動画を作成中…';try{const f=await makeTrim(recordedFile,+ts.value,+te.value);recordedFile=f;closeReview();load(cameraClip,f);saveDialog.showModal()}catch(e){$('#trimStatus').textContent=e.message||'切り取りに失敗しました。';}finally{trimBusy=false;trimControls(false);rv.muted=false}};
 function closeSave(){if(saveDialog.open)saveDialog.close();recordedFile=null}
 $('#closeSave').onclick=$('#skipSave').onclick=closeSave;
 saveDialog.addEventListener('cancel',e=>{e.preventDefault();closeSave()});
