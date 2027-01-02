@@ -197,6 +197,7 @@ header{padding-block:7px}
 <div class="play-controls">
 <button id="back" class="control step" aria-label="0.05秒戻る"><span>‹</span> 0.05秒</button>
 <button id="play" class="control primary" disabled><span id="playIcon">▶</span> <span id="playText">同時再生</span></button>
+<button id="loopPlay" class="control primary" disabled aria-pressed="false" style="white-space:nowrap">↻ 連続再生</button>
 <button id="next" class="control step" aria-label="0.05秒進む">0.05秒 <span>›</span></button>
 <button id="restart" class="control small restart" title="開始位置に戻る" aria-label="開始位置に戻る"><span aria-hidden="true">↺</span> 開始位置に戻る</button>
 </div>
@@ -247,6 +248,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const fmt=x=>Number.isFinite(x)?x.toFixed(2):'0.00';
 const grid=$('#videoGrid'), clips=[];
+let looping=false, playToken=0;
 let running=false, paused=false, relative=0, raf=0, mode='none', busy=false, generation=0, engine=null, cancelled=false;
 const angles=[
  {key:'ra',label:'右腕と体幹',color:'#ffb300',ids:[14,12,24]},
@@ -293,7 +295,7 @@ function syncDisabled(){
     for(const el of c.card.querySelectorAll('button,input'))el.disabled=busy||((el.matches('.seek,.start,.end,.set-start,.set-end'))&&!c.loaded);
   }
   const has=clips.some(c=>c.loaded);
-  for(const id of ['#play','#back','#next','#restart'])$(id).disabled=busy||!has;
+  for(const id of ['#play','#loopPlay','#back','#next','#restart'])$(id).disabled=busy||!has;
   $('#resetAll').disabled=busy;$('#speed').disabled=busy;
   $('#runAnalysis').disabled=busy||!has||mode==='none'||(mode==='trace'&&!selected('trace').length);
   $('#cancelAnalysis').hidden=!busy;$('#analysisProgress').hidden=!busy;
@@ -352,10 +354,11 @@ function updateClip(c){
 }
 function updateTransport(){
   $('#elapsed').innerHTML=fmt(relative)+'<span> 秒</span>';
+  $('#loopPlay').textContent=looping?'■ 連続停止':'↻ 連続再生';$('#loopPlay').setAttribute('aria-pressed',String(looping));
   $('#playIcon').textContent=running?'Ⅱ':'▶';$('#playText').textContent=running?'一時停止':paused?'再開':'同時再生';
 }
 function halt(asPause=false){
-  running=false;cancelAnimationFrame(raf);
+  running=false;looping=false;playToken++;cancelAnimationFrame(raf);
   clips.forEach(c=>c.v.pause());paused=asPause;updateTransport();
 }
 function maxSpan(){return Math.max(0,...clips.filter(c=>c.loaded).map(c=>c.end-c.start))}
@@ -368,27 +371,29 @@ function tick(){
   let max=0;for(const c of clips.filter(c=>c.loaded)){checkEnd(c);max=Math.max(max,clamp(c.v.currentTime-c.start,0,c.end-c.start));updateClip(c);draw(c)}
   relative=max;updateTransport();
   if(clips.filter(c=>c.loaded).every(c=>c.ended)){
+    if(looping){const token=playToken;relative=0;const items=clips.filter(c=>c.loaded);for(const c of items){c.ended=false;seekTo(c,c.start);draw(c)}updateTransport();Promise.all(items.map(c=>c.v.play())).then(()=>{if(running&&looping&&token===playToken)raf=requestAnimationFrame(tick)}).catch(()=>{if(token===playToken){halt();status("連続再生を再開できませんでした。")}});return;}
     relative=maxSpan();halt();clips.forEach(c=>draw(c));status('再生終了・終了位置で停止しています。');updateTransport();return;
   }
   raf=requestAnimationFrame(tick);
 }
-async function play(){
+async function play(loop=false){
   if(busy)return;
   if(running){halt(true);status('一時停止中');return}
   const items=clips.filter(c=>c.loaded);if(!items.length)return;
   if(!paused||relative>=maxSpan()-.005){relative=0;for(const c of items){c.ended=false;seekTo(c,c.start)}}else for(const c of items)c.ended=c.v.currentTime>=c.end-.005;
-  running=true;paused=false;updateTransport();status('再生中');
+  looping=loop;const token=++playToken;running=true;paused=false;updateTransport();status(looping?'連続再生中':'再生中');
   try{
     const promises=items.filter(c=>!c.ended).map(c=>{c.v.playbackRate=+$('#speed').value;return c.v.play()});
-    await Promise.all(promises);if(running){cancelAnimationFrame(raf);tick()}
-  }catch(e){halt();status('再生を開始できませんでした。もう一度再生ボタンを押してください。')}
+    await Promise.all(promises);if(running&&token===playToken){cancelAnimationFrame(raf);tick()}
+  }catch(e){if(token===playToken){halt();status('再生を開始できませんでした。もう一度再生ボタンを押してください。')}}
 }
 function step(delta){
   if(busy)return;halt(true);relative=clamp(relative+delta,0,maxSpan());
   for(const c of clips.filter(x=>x.loaded)){c.ended=false;seekTo(c,c.start+Math.min(relative,c.end-c.start));draw(c)}
   updateTransport();status('コマ送り中');
 }
-$('#play').onclick=play;
+$('#play').onclick=()=>play(false);
+$('#loopPlay').onclick=()=>{if(looping){halt();status('連続再生を停止しました。');return}halt();play(true)};
 $('#back').onclick=()=>step(-.05);
 $('#next').onclick=()=>step(.05);
 $('#restart').onclick=()=>{halt();relative=0;for(const c of clips.filter(x=>x.loaded)){c.ended=false;seekTo(c,c.start);draw(c)}updateTransport();status('開始位置に戻りました。')};
