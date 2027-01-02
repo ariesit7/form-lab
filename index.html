@@ -211,7 +211,7 @@ header{padding-block:7px}
 <button class="mode-card" data-mode="skeleton"><span class="mode-icon">♧</span><span><b>骨格表示</b><small>骨格・関節の角度</small></span><span class="radio-dot"></span></button>
 <button class="mode-card" data-mode="trace"><span class="mode-icon">⋯</span><span><b>軌跡表示</b><small>各部位の移動経路</small></span><span class="radio-dot"></span></button>
 </div>
-<div class="setting-panel" id="skeletonSettings" hidden><h3>角度を表示する部位</h3><p>必要な項目のみ選択してください。初期状態はすべてオフです。</p><div id="angleOptions" class="choice-grid"></div><p class="note">股関節は左右の太ももの開き角度を表示します。角度は撮影方向に依存する2D推定値です。</p></div>
+<div class="setting-panel" id="skeletonSettings" hidden><h3>角度を表示する部位</h3><p>必要な項目のみ選択してください。初期状態はすべてオフです。</p><div id="angleOptions" class="choice-grid"></div><p class="note">股関節は左右の太ももの開き角度を表示します。体幹は両肩と両股関節の中点を結び、水平を0°、直立を90°として表示します。角度は撮影方向に依存する2D推定値です。</p></div>
 <div class="setting-panel" id="traceSettings" hidden><h3>軌跡を表示する部位</h3><p>開始位置から現在位置まで、0.02秒間隔の半透明の点で表示します。</p><div id="traceOptions" class="choice-grid"></div><p class="note">動画のフレームレート以上の動きは再現できません。見えない部位などは点を表示しません。</p></div>
 <div id="analysisActions" hidden class="analysis-actions"><div><strong id="analysisStatus">解析待機中</strong><p id="analysisDetail">動画を読み込んでから解析を開始してください。</p><progress id="analysisProgress" max="1" value="0" hidden></progress></div><button class="secondary" id="cancelAnalysis" hidden>中止</button><button class="primary" id="runAnalysis">解析を開始</button></div>
 <div class="info"><span>ⓘ</span><div><b>軽量設計</b><p>骨格表示と軌跡表示は同時に使いません。解析結果を一度作成し、再生時は結果のみ描画します。長い動画は必要な区間だけに絞ってください。</p></div></div>
@@ -255,7 +255,8 @@ const angles=[
  {key:'le',label:'左肘',color:'#bf8aff',ids:[11,13,15]},
  {key:'rk',label:'右膝',color:'#74e543',ids:[24,26,28]},
  {key:'lk',label:'左膝',color:'#ff80b5',ids:[23,25,27]},
- {key:'hip',label:'股関節',color:'#6ba2ff',ids:[25,-1,26]}
+ {key:'hip',label:'股関節',color:'#6ba2ff',ids:[25,-1,26]},
+ {key:'trunk',label:'体幹の傾き（水平基準）',color:'#ff00ff'}
 ];
 const traces=[
  {key:'rh',label:'右手',color:'#ff5b5b',id:16},{key:'lh',label:'左手',color:'#ffb300',id:15},
@@ -581,6 +582,18 @@ function draw(c){
       ctx.fillStyle='#e7fff4';for(const i of [...new Set(edges.flat())]){if(!visible(p[i]))continue;const q=position(p[i],box);ctx.beginPath();ctx.arc(...q,2.8,0,Math.PI*2);ctx.fill()}
       const keys=selected('angle');
       for(const a of angles.filter(a=>keys.includes(a.key))){
+        if(a.key==='trunk'){
+          const shoulder=mid(p[11],p[12]),hip=mid(p[23],p[24]);
+          if(!shoulder||!hip)continue;
+          const A=position(shoulder,box),B=position(hip,box),dx=A[0]-B[0],dy=A[1]-B[1];
+          if(Math.hypot(dx,dy)<.1)continue;
+          const deg=Math.atan2(Math.abs(dy),Math.abs(dx))*180/Math.PI;
+          ctx.strokeStyle=a.color;ctx.lineWidth=3.5;ctx.beginPath();ctx.moveTo(...A);ctx.lineTo(...B);ctx.stroke();
+          const text=Math.round(deg)+'°';ctx.font='bold 15px -apple-system,sans-serif';const tw=ctx.measureText(text).width;
+          const tx=clamp((A[0]+B[0])/2+7,box.x+2,box.x+box.w-tw-10),ty=clamp((A[1]+B[1])/2,box.y+18,box.y+box.h-3);
+          ctx.shadowBlur=0;ctx.fillStyle='#071713d9';ctx.fillRect(tx-3,ty-16,tw+6,20);ctx.fillStyle=a.color;ctx.fillText(text,tx,ty);
+          continue;
+        }
         const [i,j,k]=a.ids,pa=p[i],pb=j===-1?mid(p[23],p[24]):p[j],pc=p[k];
         if(!visible(pa)||!visible(pb)||!visible(pc))continue;
         const A=position(pa,box),B=position(pb,box),C=position(pc,box);
